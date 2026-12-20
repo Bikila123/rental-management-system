@@ -1,0 +1,11 @@
+import { defineConfig } from 'drizzle-kit';
+
+export default defineConfig({
+  dialect: 'mysql',
+  schema: './src/db/schema.ts',
+  out: './drizzle',
+  casing: 'snake_case',
+  dbCredentials: {
+    url: process.env.DATABASE_URL ?? 'mysql://rental:rental@localhost:3306/rental_management?allowPublicKeyRetrieval=true',
+  },
+});
