@@ -31,8 +31,28 @@ const envSchema = z
     JOBS_ENABLED: z.stringbool().default(true),
     /** Mark the auth cookie Secure (HTTPS only). Defaults to true in production. */
     COOKIE_SECURE: z.stringbool().optional(),
-    /** Reverse-proxy hops in front of the API (the Next.js server counts as one); used for client IPs. */
-    TRUST_PROXY: z.coerce.number().int().min(0).default(1),
+    /**
+     * Which proxies in front of the API may report the client address (X-Forwarded-For), used for
+     * client IPs and rate limits. Either a hop count (the Next.js server counts as one), or a comma-
+     * separated list of trusted proxy addresses or subnets, e.g. "loopback,203.0.113.10" (the
+     * names loopback, linklocal and uniquelocal are allowed), as Express's "trust proxy" setting takes.
+     */
+    TRUST_PROXY: z
+      .string()
+      .trim()
+      .default('1')
+      .refine(
+        (value) =>
+          /^\d+$/.test(value) ||
+          value
+            .split(',')
+            .map((entry) => entry.trim())
+            .every((entry) => /^(loopback|linklocal|uniquelocal|[0-9a-f:.]+(\/\d{1,3})?)$/i.test(entry)),
+        'TRUST_PROXY must be a hop count, or a comma-separated list of IP addresses, subnets, loopback, linklocal or uniquelocal',
+      )
+      .transform((value): number | string[] =>
+        /^\d+$/.test(value) ? Number(value) : value.split(',').map((entry) => entry.trim()),
+      ),
   })
   .superRefine((value, ctx) => {
     if (value.NODE_ENV === 'production' && value.JWT_SECRET === DEV_JWT_SECRET) {

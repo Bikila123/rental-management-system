@@ -4,6 +4,7 @@ dist/
 .next/
 out/
 coverage/
+release/
 *.tsbuildinfo
 
 # Environment files (copy the .env.example files instead)
