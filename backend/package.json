@@ -12,7 +12,11 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "prod:migrate": "node dist/db/migrate.js",
+    "prod:seed": "node dist/db/seed.js",
+    "prod:jobs": "node dist/run-jobs.js",
+    "package:cpanel": "node scripts/package-cpanel.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {

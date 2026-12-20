@@ -4,10 +4,13 @@ RentalHub is a multi-tenant SaaS for running business-center buildings. Each bui
 
 ```
 rental-management-system/
-├── backend/    Node.js + Express 5 + TypeScript API (modular), Drizzle ORM, MySQL 8
+├── backend/    Node.js + Express 5 + TypeScript API (modular), Drizzle ORM, MySQL 8 / MariaDB
 ├── frontend/   Next.js 16 (App Router) + React 19 + Tailwind CSS 4 web app
-└── docker-compose.yml
+├── docker-compose.yml
+└── DEPLOY-CPANEL.md   step-by-step guide for cPanel hosting
 ```
+
+To put RentalHub on a cPanel hosting account, follow **[DEPLOY-CPANEL.md](DEPLOY-CPANEL.md)**.
 
 ## Features
 
@@ -24,7 +27,7 @@ rental-management-system/
 
 ## Quick start (local development)
 
-Requirements: **Node.js 20.12+** (22 recommended) and **MySQL 8.0+**.
+Requirements: **Node.js 20.12+** (22 recommended) and **MySQL 8.0+** (MariaDB 10.6+ also works).
 
 The API connects to `mysql://rental:rental@localhost:3306/rental_management` by default. Create that user once (or put your own connection URL in `backend/.env`, see below):
 
@@ -147,6 +150,8 @@ Authentication uses a JWT in an httpOnly cookie (`access_token`), or an `Authori
 | `npm run db:migrate`  | apply migrations |
 | `npm run db:seed`     | load demo data |
 | `npm run db:studio`   | Drizzle Studio |
+| `npm run prod:migrate` / `prod:seed` / `prod:jobs` | apply migrations, load demo data, or run the scheduled jobs once, from the compiled `dist/` (for servers without the dev tools) |
+| `npm run package:cpanel` | build `release/rentalhub-api.tar.gz` for cPanel ([guide](DEPLOY-CPANEL.md)) |
 
 ### Frontend (`frontend/`)
 
@@ -172,8 +177,9 @@ The Next.js server proxies `/api/v1/*` to the API (`BACKEND_URL`), so the browse
 | `npm run dev`   | development server on :3000 |
 | `npm run build` | production build (standalone output) |
 | `npm run lint`  | ESLint |
+| `BACKEND_URL=https://api.example.com npm run package:cpanel` | build `release/rentalhub-web.tar.gz` for cPanel ([guide](DEPLOY-CPANEL.md)) |
 
 ## Configuration
 
-- **Backend:** see `backend/.env.example`. In production set at least `NODE_ENV=production`, a MySQL `DATABASE_URL` and a strong `JWT_SECRET`. The auth cookie is `Secure` in production; set `COOKIE_SECURE=false` only when serving over plain HTTP.
+- **Backend:** see `backend/.env.example`. In production set at least `NODE_ENV=production`, a MySQL `DATABASE_URL` and a strong `JWT_SECRET`. The auth cookie is `Secure` in production; set `COOKIE_SECURE=false` only when serving over plain HTTP. `TRUST_PROXY` says which proxies may report the client IP used by rate limits: a hop count (default `1`, the Next.js server), or trusted proxy addresses such as `loopback,203.0.113.10` when the web app reaches the API through a public address, as on cPanel.
 - **Frontend:** `BACKEND_URL` (default `http://localhost:4000`). It is read when `next build` runs.

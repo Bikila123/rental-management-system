@@ -6,6 +6,7 @@ import morgan from 'morgan';
 import { sql } from 'drizzle-orm';
 import { corsOrigins, env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './core/error-handler.js';
+import { trustProxy } from './core/trust-proxy.js';
 import { db } from './db/client.js';
 import { modules } from './modules/index.js';
 
@@ -15,7 +16,7 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
-  app.set('trust proxy', env.TRUST_PROXY);
+  app.set('trust proxy', trustProxy(env.TRUST_PROXY));
   app.use(helmet());
   app.use(cors({ origin: corsOrigins, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
