@@ -6,13 +6,14 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     env: {
       NODE_ENV: 'test',
-      // Set TEST_DATABASE_URL to run the suite against a real (empty) PostgreSQL database.
-      DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'pglite://memory',
+      // A MySQL 8 server is required. The database is dropped and recreated by the tests,
+      // so its name must contain "test".
+      DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'mysql://rental:rental@localhost:3306/rental_test?allowPublicKeyRetrieval=true',
       JWT_SECRET: 'test-secret-that-is-long-enough',
       JOBS_ENABLED: 'false',
     },
-    // A shared PostgreSQL database must not be migrated by several workers at once.
-    fileParallelism: !process.env.TEST_DATABASE_URL,
+    // Test files share one database, which each file recreates: run them one at a time.
+    fileParallelism: false,
     testTimeout: 30000,
     hookTimeout: 60000,
   },

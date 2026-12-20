@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { amount, optionalText, paginationQuery } from '../../core/validation.js';
-import { roomStatusEnum, roomTypeEnum } from './room.model.js';
+import { roomStatuses, roomTypes } from './room.model.js';
 
 const roomNumber = z
   .string()
@@ -15,7 +15,7 @@ export const createRoomSchema = z.object({
   buildingId: z.uuid(),
   roomNumber,
   floor: floor.default(0),
-  type: z.enum(roomTypeEnum.enumValues).default('SHOP'),
+  type: z.enum(roomTypes).default('SHOP'),
   areaSqm: area,
   monthlyRent: amount.default(0),
   description: optionalText(1000),
@@ -34,7 +34,7 @@ export const bulkCreateRoomsSchema = z.object({
     .max(10)
     .regex(/^[A-Za-z0-9./-]*$/)
     .default(''),
-  type: z.enum(roomTypeEnum.enumValues).default('SHOP'),
+  type: z.enum(roomTypes).default('SHOP'),
   areaSqm: area,
   monthlyRent: amount.default(0),
 });
@@ -43,7 +43,7 @@ export const updateRoomSchema = z
   .object({
     roomNumber,
     floor,
-    type: z.enum(roomTypeEnum.enumValues),
+    type: z.enum(roomTypes),
     areaSqm: area,
     monthlyRent: amount,
     description: optionalText(1000),
@@ -54,8 +54,8 @@ export const updateRoomSchema = z
 
 export const listRoomsQuery = paginationQuery.extend({
   buildingId: z.uuid().optional(),
-  status: z.enum(roomStatusEnum.enumValues).optional(),
-  type: z.enum(roomTypeEnum.enumValues).optional(),
+  status: z.enum(roomStatuses).optional(),
+  type: z.enum(roomTypes).optional(),
   floor: z.coerce.number().int().optional(),
 });
 

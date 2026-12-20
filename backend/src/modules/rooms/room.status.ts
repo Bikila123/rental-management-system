@@ -20,7 +20,7 @@ export async function syncRoomStatuses(executor: Executor, scope: { roomIds?: st
     when exists (${activeLease} and ${leases.startDate} > ${date}) then 'RESERVED'
     when ${rooms.status} = 'MAINTENANCE' then 'MAINTENANCE'
     else 'VACANT'
-  end)::room_status`;
+  end)`;
 
   await executor
     .update(rooms)

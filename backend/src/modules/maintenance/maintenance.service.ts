@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, like, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { BadRequestError, NotFoundError } from '../../core/errors.js';
 import { containsPattern, pageWindow, paginated } from '../../core/pagination.js';
@@ -49,7 +49,7 @@ export async function listRequests(organizationId: string, query: ListMaintenanc
   if (query.roomId) filters.push(eq(maintenanceRequests.roomId, query.roomId));
   if (query.search) {
     const pattern = containsPattern(query.search);
-    filters.push(or(ilike(maintenanceRequests.title, pattern), ilike(rooms.roomNumber, pattern))!);
+    filters.push(or(like(maintenanceRequests.title, pattern), like(rooms.roomNumber, pattern))!);
   }
   const where = and(...filters);
   const { limit, offset } = pageWindow(query.page, query.pageSize);
@@ -95,7 +95,7 @@ export async function createRequest(organizationId: string, input: CreateMainten
   const [request] = await db
     .insert(maintenanceRequests)
     .values({ ...input, organizationId })
-    .returning({ id: maintenanceRequests.id });
+    .$returningId();
   return getRequest(organizationId, request.id);
 }
 

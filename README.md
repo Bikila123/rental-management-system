@@ -4,7 +4,7 @@ RentalHub is a multi-tenant SaaS for running business-center buildings. Each bui
 
 ```
 rental-management-system/
-├── backend/    Node.js + Express 5 + TypeScript API (modular), Drizzle ORM, PostgreSQL
+├── backend/    Node.js + Express 5 + TypeScript API (modular), Drizzle ORM, MySQL 8
 ├── frontend/   Next.js 16 (App Router) + React 19 + Tailwind CSS 4 web app
 └── docker-compose.yml
 ```
@@ -24,13 +24,23 @@ rental-management-system/
 
 ## Quick start (local development)
 
-Requirements: **Node.js 20.12+** (22 recommended). PostgreSQL is optional: by default the API uses an embedded PGlite database stored in `backend/.data/`.
+Requirements: **Node.js 20.12+** (22 recommended) and **MySQL 8.0+**.
+
+The API connects to `mysql://rental:rental@localhost:3306/rental_management` by default. Create that user once (or put your own connection URL in `backend/.env`, see below):
+
+```sql
+CREATE USER 'rental'@'%' IDENTIFIED BY 'rental';
+GRANT ALL PRIVILEGES ON rental_management.* TO 'rental'@'%';
+GRANT ALL PRIVILEGES ON rental_test.* TO 'rental'@'%';   -- for npm test
+```
+
+No MySQL installed? Start only the database from the compose file: `docker compose up -d db`. It creates the same user and database and exposes port 3306.
 
 ```bash
 # 1. API
 cd backend
 npm install
-npm run db:migrate     # create the schema
+npm run db:migrate     # create the database and schema
 npm run db:seed        # optional: demo business center with tenants, leases, invoices
 npm run dev            # http://localhost:4000
 ```
@@ -49,15 +59,17 @@ Open http://localhost:3000 and either create an organization or sign in with the
 | Owner   | `demo@rentalhub.app`    | `demo12345` |
 | Manager | `manager@rentalhub.app` | `demo12345` |
 
-### Using PostgreSQL
+### Database connection
 
-Copy `backend/.env.example` to `backend/.env` and set:
+Copy `backend/.env.example` to `backend/.env` and set `DATABASE_URL`:
 
 ```
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/rental_management
+DATABASE_URL=mysql://user:password@host:3306/rental_management?allowPublicKeyRetrieval=true
 ```
 
-### Docker (PostgreSQL + API + web app)
+Query parameters are passed to the [mysql2](https://github.com/sidorares/node-mysql2) driver. `allowPublicKeyRetrieval=true` lets MySQL 8's default password authentication work without TLS. Use it only on your own machine or a private network. For a remote or managed database, use TLS instead: `?ssl={"rejectUnauthorized":true}`.
+
+### Docker (MySQL + API + web app)
 
 ```bash
 JWT_SECRET="$(openssl rand -base64 48)" docker compose up --build -d
@@ -77,7 +89,7 @@ src/
 ├── app.ts / server.ts      app factory, startup, graceful shutdown
 ├── config/env.ts           validated environment (zod)
 ├── core/                   errors, error handler, validation helpers, pagination, dates, job scheduler
-├── db/                     Drizzle client (PostgreSQL or PGlite), schema index, migrate & seed scripts
+├── db/                     Drizzle client (mysql2 pool), schema index, migrate & seed scripts
 └── modules/
     ├── auth/               register, login, JWT cookie, authenticate/authorize middleware
     ├── organizations/      SaaS tenant settings, subscription plans and limits
@@ -129,7 +141,7 @@ Authentication uses a JWT in an httpOnly cookie (`access_token`), or an `Authori
 |-----------------------|-------------|
 | `npm run dev`         | API with reload on change |
 | `npm run build` / `npm start` | compile to `dist/` and run it |
-| `npm test`            | integration tests (in-memory PGlite; set `TEST_DATABASE_URL` to use PostgreSQL) |
+| `npm test`            | integration tests against MySQL. They drop and recreate `rental_test` (override with `TEST_DATABASE_URL`; the name must contain "test") |
 | `npm run typecheck`   | TypeScript check |
 | `npm run db:generate` | create a migration after changing a `*.model.ts` |
 | `npm run db:migrate`  | apply migrations |
@@ -163,5 +175,5 @@ The Next.js server proxies `/api/v1/*` to the API (`BACKEND_URL`), so the browse
 
 ## Configuration
 
-- **Backend:** see `backend/.env.example`. In production set at least `NODE_ENV=production`, `DATABASE_URL` and a strong `JWT_SECRET`. The auth cookie is `Secure` in production; set `COOKIE_SECURE=false` only when serving over plain HTTP.
+- **Backend:** see `backend/.env.example`. In production set at least `NODE_ENV=production`, a MySQL `DATABASE_URL` and a strong `JWT_SECRET`. The auth cookie is `Secure` in production; set `COOKIE_SECURE=false` only when serving over plain HTTP.
 - **Frontend:** `BACKEND_URL` (default `http://localhost:4000`). It is read when `next build` runs.

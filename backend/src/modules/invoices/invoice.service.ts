@@ -1,5 +1,6 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, lt, lte, or, sql } from 'drizzle-orm';
-import { db, type Executor } from '../../db/client.js';
+import { and, asc, count, desc, eq, gte, like, inArray, lt, lte, or, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { db, type Executor, type Transaction } from '../../db/client.js';
 import { addDays, minDate, monthBounds, roundMoney, today } from '../../core/dates.js';
 import { BadRequestError, ConflictError, NotFoundError } from '../../core/errors.js';
 import { containsPattern, pageWindow, paginated } from '../../core/pagination.js';
@@ -61,7 +62,7 @@ export async function listInvoices(organizationId: string, query: ListInvoicesQu
   if (query.to) filters.push(lte(invoices.issueDate, query.to));
   if (query.search) {
     const pattern = containsPattern(query.search);
-    filters.push(or(ilike(invoices.invoiceNumber, pattern), ilike(tenants.businessName, pattern))!);
+    filters.push(or(like(invoices.invoiceNumber, pattern), like(tenants.businessName, pattern))!);
   }
   const where = and(...filters);
   const { limit, offset } = pageWindow(query.page, query.pageSize);
@@ -140,13 +141,19 @@ export async function getInvoice(organizationId: string, id: string) {
   };
 }
 
-/** Reserves the next sequential invoice number (row-locked, so safe under concurrency). */
-async function nextInvoiceNumber(executor: Executor, organizationId: string, issueDate: string) {
-  const [row] = await executor
+/**
+ * Reserves the next sequential invoice number. The UPDATE locks the organization row
+ * until the transaction ends, so concurrent invoices never share a number.
+ */
+async function nextInvoiceNumber(tx: Transaction, organizationId: string, issueDate: string) {
+  await tx
     .update(organizations)
     .set({ nextInvoiceNumber: sql`${organizations.nextInvoiceNumber} + 1` })
-    .where(eq(organizations.id, organizationId))
-    .returning({ prefix: organizations.invoicePrefix, next: organizations.nextInvoiceNumber });
+    .where(eq(organizations.id, organizationId));
+  const [row] = await tx
+    .select({ prefix: organizations.invoicePrefix, next: organizations.nextInvoiceNumber })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId));
   const sequence = row.next - 1;
   return `${row.prefix}-${issueDate.slice(0, 4)}-${String(sequence).padStart(5, '0')}`;
 }
@@ -165,32 +172,32 @@ interface DraftInvoice {
   items: { description: string; quantity: number; unitPrice: number }[];
 }
 
-async function insertInvoice(executor: Executor, draft: DraftInvoice) {
+async function insertInvoice(tx: Transaction, draft: DraftInvoice) {
   const items = draft.items.map((item) => ({ ...item, amount: roundMoney(item.quantity * item.unitPrice) }));
   const subtotal = roundMoney(items.reduce((sum, item) => sum + item.amount, 0));
   const taxAmount = roundMoney((subtotal * draft.taxRate) / 100);
-  const invoiceNumber = await nextInvoiceNumber(executor, draft.organizationId, draft.issueDate);
+  const invoiceNumber = await nextInvoiceNumber(tx, draft.organizationId, draft.issueDate);
 
-  const [invoice] = await executor
-    .insert(invoices)
-    .values({
-      organizationId: draft.organizationId,
-      tenantId: draft.tenantId,
-      leaseId: draft.leaseId,
-      roomId: draft.roomId,
-      invoiceNumber,
-      issueDate: draft.issueDate,
-      dueDate: draft.dueDate,
-      periodStart: draft.periodStart ?? null,
-      periodEnd: draft.periodEnd ?? null,
-      subtotal,
-      taxRate: draft.taxRate,
-      taxAmount,
-      total: roundMoney(subtotal + taxAmount),
-      notes: draft.notes ?? null,
-    })
-    .returning();
-  await executor.insert(invoiceItems).values(items.map((item) => ({ ...item, invoiceId: invoice.id })));
+  const id = randomUUID();
+  await tx.insert(invoices).values({
+    id,
+    organizationId: draft.organizationId,
+    tenantId: draft.tenantId,
+    leaseId: draft.leaseId,
+    roomId: draft.roomId,
+    invoiceNumber,
+    issueDate: draft.issueDate,
+    dueDate: draft.dueDate,
+    periodStart: draft.periodStart ?? null,
+    periodEnd: draft.periodEnd ?? null,
+    subtotal,
+    taxRate: draft.taxRate,
+    taxAmount,
+    total: roundMoney(subtotal + taxAmount),
+    notes: draft.notes ?? null,
+  });
+  await tx.insert(invoiceItems).values(items.map((item) => ({ ...item, invoiceId: id })));
+  const [invoice] = await tx.select().from(invoices).where(eq(invoices.id, id));
   return invoice;
 }
 

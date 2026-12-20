@@ -1,13 +1,13 @@
-import { date, index, integer, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
-import { id, money, timestamps } from '../../db/columns.js';
+import { date, index, int, mysqlEnum, mysqlTable, text } from 'drizzle-orm/mysql-core';
+import { id, money, timestamps, uuid } from '../../db/columns.js';
 import { organizations } from '../organizations/organization.model.js';
 import { rooms } from '../rooms/room.model.js';
 import { tenants } from '../tenants/tenant.model.js';
 
-export const leaseStatusEnum = pgEnum('lease_status', ['ACTIVE', 'TERMINATED', 'EXPIRED']);
+export const leaseStatuses = ['ACTIVE', 'TERMINATED', 'EXPIRED'] as const;
 
 /** A rental agreement between the organization and a business tenant for one room. */
-export const leases = pgTable(
+export const leases = mysqlTable(
   'leases',
   {
     id: id(),
@@ -27,21 +27,21 @@ export const leases = pgTable(
     serviceCharge: money().notNull().default(0),
     securityDeposit: money().notNull().default(0),
     /** Billing cycle length: 1 (monthly), 3 (quarterly), 6 (semi-annual) or 12 (annual). */
-    billingCycleMonths: integer().notNull().default(1),
+    billingCycleMonths: int().notNull().default(1),
     /** Days after the start of each billing period before an invoice is due. */
-    paymentDueDays: integer().notNull().default(5),
-    status: leaseStatusEnum().notNull().default('ACTIVE'),
+    paymentDueDays: int().notNull().default(5),
+    status: mysqlEnum(leaseStatuses).notNull().default('ACTIVE'),
     terminatedOn: date({ mode: 'string' }),
     terminationReason: text(),
     notes: text(),
     ...timestamps,
   },
   (table) => [
-    index().on(table.organizationId, table.status),
-    index().on(table.roomId, table.status),
-    index().on(table.tenantId),
+    index('leases_organization_status_idx').on(table.organizationId, table.status),
+    index('leases_room_status_idx').on(table.roomId, table.status),
+    index('leases_tenant_idx').on(table.tenantId),
   ],
 );
 
 export type Lease = typeof leases.$inferSelect;
-export type LeaseStatus = (typeof leaseStatusEnum.enumValues)[number];
+export type LeaseStatus = (typeof leaseStatuses)[number];

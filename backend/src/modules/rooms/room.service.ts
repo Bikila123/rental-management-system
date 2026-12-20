@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, like, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { today } from '../../core/dates.js';
 import { BadRequestError, ConflictError, NotFoundError } from '../../core/errors.js';
@@ -28,7 +28,7 @@ const roomColumns = {
 };
 
 /** Natural ordering: floor, then numeric-looking room numbers by length before text. */
-const naturalOrder = [asc(rooms.floor), asc(sql`length(${rooms.roomNumber})`), asc(rooms.roomNumber)];
+const naturalOrder = [asc(rooms.floor), asc(sql`char_length(${rooms.roomNumber})`), asc(rooms.roomNumber)];
 
 function assertFloorInBuilding(building: Building, floor: number) {
   if (floor > building.floorsCount - 1 || floor < -building.basementFloors) {
@@ -103,10 +103,10 @@ export async function listRooms(organizationId: string, query: ListRoomsQuery) {
     const pattern = containsPattern(query.search);
     filters.push(
       or(
-        ilike(rooms.roomNumber, pattern),
-        ilike(rooms.description, pattern),
+        like(rooms.roomNumber, pattern),
+        like(rooms.description, pattern),
         sql`exists (select 1 from ${leases} inner join ${tenants} on ${tenants.id} = ${leases.tenantId}
-          where ${leases.roomId} = ${rooms.id} and ${leases.status} = 'ACTIVE' and ${tenants.businessName} ilike ${pattern})`,
+          where ${leases.roomId} = ${rooms.id} and ${leases.status} = 'ACTIVE' and ${tenants.businessName} like ${pattern})`,
       )!,
     );
   }
@@ -181,7 +181,7 @@ export async function createRoom(organizationId: string, input: CreateRoomInput)
   const [room] = await db
     .insert(rooms)
     .values({ ...input, organizationId })
-    .returning();
+    .$returningId();
   return getRoom(organizationId, room.id);
 }
 
@@ -213,8 +213,17 @@ export async function bulkCreateRooms(organizationId: string, input: BulkCreateR
         monthlyRent: input.monthlyRent,
       })),
     )
-    .returning();
-  return created;
+    .$returningId();
+  return db
+    .select()
+    .from(rooms)
+    .where(
+      inArray(
+        rooms.id,
+        created.map((room) => room.id),
+      ),
+    )
+    .orderBy(...naturalOrder);
 }
 
 export async function updateRoom(organizationId: string, id: string, input: UpdateRoomInput) {

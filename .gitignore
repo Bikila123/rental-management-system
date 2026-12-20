@@ -6,9 +6,6 @@ out/
 coverage/
 *.tsbuildinfo
 
-# Local data (embedded PGlite database)
-.data/
-
 # Environment files (copy the .env.example files instead)
 .env
 .env.*

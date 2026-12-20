@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, like, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { roundMoney, today } from '../../core/dates.js';
 import { ConflictError, NotFoundError } from '../../core/errors.js';
@@ -52,11 +52,11 @@ export async function listTenants(organizationId: string, query: ListTenantsQuer
     const pattern = containsPattern(query.search);
     filters.push(
       or(
-        ilike(tenants.businessName, pattern),
-        ilike(tenants.contactPerson, pattern),
-        ilike(tenants.phone, pattern),
-        ilike(tenants.email, pattern),
-        ilike(tenants.taxId, pattern),
+        like(tenants.businessName, pattern),
+        like(tenants.contactPerson, pattern),
+        like(tenants.phone, pattern),
+        like(tenants.email, pattern),
+        like(tenants.taxId, pattern),
       )!,
     );
   }
@@ -146,17 +146,17 @@ export async function getTenant(organizationId: string, id: string) {
 }
 
 export async function createTenant(organizationId: string, input: CreateTenantInput) {
-  const [tenant] = await db
+  const [{ id }] = await db
     .insert(tenants)
     .values({ ...input, organizationId })
-    .returning();
-  return tenant;
+    .$returningId();
+  return findTenant(organizationId, id);
 }
 
 export async function updateTenant(organizationId: string, id: string, input: UpdateTenantInput) {
   await findTenant(organizationId, id);
-  const [tenant] = await db.update(tenants).set(input).where(eq(tenants.id, id)).returning();
-  return tenant;
+  await db.update(tenants).set(input).where(eq(tenants.id, id));
+  return findTenant(organizationId, id);
 }
 
 export async function deleteTenant(organizationId: string, id: string) {

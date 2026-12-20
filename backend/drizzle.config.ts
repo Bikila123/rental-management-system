@@ -1,11 +1,11 @@
 import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
-  dialect: 'postgresql',
+  dialect: 'mysql',
   schema: './src/db/schema.ts',
   out: './drizzle',
   casing: 'snake_case',
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/rental_management',
+    url: process.env.DATABASE_URL ?? 'mysql://rental:rental@localhost:3306/rental_management?allowPublicKeyRetrieval=true',
   },
 });

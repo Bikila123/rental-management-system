@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { amount, isoDate, optionalText, paginationQuery } from '../../core/validation.js';
-import { leaseStatusEnum } from './lease.model.js';
+import { leaseStatuses } from './lease.model.js';
 
 export const BILLING_CYCLES = [1, 3, 6, 12] as const;
 
@@ -44,7 +44,7 @@ export const terminateLeaseSchema = z.object({
 });
 
 export const listLeasesQuery = paginationQuery.extend({
-  status: z.enum(leaseStatusEnum.enumValues).optional(),
+  status: z.enum(leaseStatuses).optional(),
   tenantId: z.uuid().optional(),
   roomId: z.uuid().optional(),
   buildingId: z.uuid().optional(),

@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { db } from '../../db/client.js';
 import { BadRequestError, ConflictError, NotFoundError, UnauthorizedError } from '../../core/errors.js';
 import { organizations } from '../organizations/organization.model.js';
@@ -54,20 +54,20 @@ export async function register(input: RegisterInput) {
       .where(eq(organizations.slug, baseSlug));
     const slug = slugTaken ? `${baseSlug}-${randomBytes(3).toString('hex')}` : baseSlug;
 
-    const [organization] = await tx
+    const organizationId = randomUUID();
+    const ownerId = randomUUID();
+    await tx
       .insert(organizations)
-      .values({ name: input.organizationName, slug, currency: input.currency, email: input.email })
-      .returning();
-    const [owner] = await tx
-      .insert(users)
-      .values({
-        organizationId: organization.id,
-        name: input.name,
-        email: input.email,
-        passwordHash,
-        role: 'OWNER',
-      })
-      .returning();
+      .values({ id: organizationId, name: input.organizationName, slug, currency: input.currency, email: input.email });
+    await tx.insert(users).values({
+      id: ownerId,
+      organizationId,
+      name: input.name,
+      email: input.email,
+      passwordHash,
+      role: 'OWNER',
+    });
+    const [owner] = await tx.select().from(users).where(eq(users.id, ownerId));
     return owner;
   });
 
@@ -80,8 +80,9 @@ export async function login(input: LoginInput) {
   if (!user || !valid) throw new UnauthorizedError('Invalid email or password');
   if (!user.isActive) throw new UnauthorizedError('Your account has been deactivated');
 
-  const [updated] = await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id)).returning();
-  return session(updated);
+  const lastLoginAt = new Date();
+  await db.update(users).set({ lastLoginAt }).where(eq(users.id, user.id));
+  return session({ ...user, lastLoginAt });
 }
 
 export async function getCurrentUser(userId: string) {
@@ -92,7 +93,8 @@ export async function getCurrentUser(userId: string) {
 }
 
 export async function updateProfile(userId: string, name: string) {
-  const [user] = await db.update(users).set({ name }).where(eq(users.id, userId)).returning();
+  await db.update(users).set({ name }).where(eq(users.id, userId));
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
   if (!user) throw new NotFoundError('User');
   return toPublicUser(user);
 }

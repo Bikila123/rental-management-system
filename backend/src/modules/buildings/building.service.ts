@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, ilike, inArray, lte, max, min, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, like, inArray, lte, max, min, or, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { today } from '../../core/dates.js';
 import { BadRequestError, ConflictError, NotFoundError } from '../../core/errors.js';
@@ -10,7 +10,7 @@ import { rooms } from '../rooms/room.model.js';
 import { buildings, type Building } from './building.model.js';
 import type { CreateBuildingInput, UpdateBuildingInput } from './building.validation.js';
 
-const countWhere = (condition: ReturnType<typeof sql>) => sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
+const countWhere = (condition: ReturnType<typeof sql>) => sql<number>`count(case when ${condition} then 1 end)`.mapWith(Number);
 
 async function statsFor(organizationId: string, buildingIds: string[]) {
   if (buildingIds.length === 0) return new Map<string, ReturnType<typeof emptyStats>>();
@@ -77,7 +77,7 @@ export async function listBuildings(organizationId: string, query: PaginationQue
   const filters = [eq(buildings.organizationId, organizationId)];
   if (query.search) {
     const pattern = containsPattern(query.search);
-    filters.push(or(ilike(buildings.name, pattern), ilike(buildings.city, pattern), ilike(buildings.code, pattern))!);
+    filters.push(or(like(buildings.name, pattern), like(buildings.city, pattern), like(buildings.code, pattern))!);
   }
   const where = and(...filters);
   const { limit, offset } = pageWindow(query.page, query.pageSize);
@@ -114,11 +114,11 @@ export async function getBuilding(organizationId: string, id: string) {
 
 export async function createBuilding(organizationId: string, input: CreateBuildingInput) {
   await assertWithinPlanLimit(organizationId, 'buildings');
-  const [building] = await db
+  const [{ id }] = await db
     .insert(buildings)
     .values({ ...input, organizationId })
-    .returning();
-  return { ...building, stats: emptyStats() };
+    .$returningId();
+  return { ...(await findBuilding(organizationId, id)), stats: emptyStats() };
 }
 
 export async function updateBuilding(organizationId: string, id: string, input: UpdateBuildingInput) {

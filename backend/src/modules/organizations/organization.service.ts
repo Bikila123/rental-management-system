@@ -24,13 +24,8 @@ export async function getOrganization(organizationId: string) {
 }
 
 export async function updateOrganization(organizationId: string, input: UpdateOrganizationInput) {
-  const [organization] = await db
-    .update(organizations)
-    .set(input)
-    .where(eq(organizations.id, organizationId))
-    .returning();
-  if (!organization) throw new NotFoundError('Organization');
-  return toPublicOrganization(organization);
+  await db.update(organizations).set(input).where(eq(organizations.id, organizationId));
+  return toPublicOrganization(await getOrganizationRecord(organizationId));
 }
 
 async function countOf(executor: Executor, resource: 'buildings' | 'rooms' | 'users', organizationId: string) {
@@ -103,10 +98,6 @@ export async function changePlan(organizationId: string, plan: SubscriptionPlan)
 }
 
 async function updateOrganizationPlan(organizationId: string, plan: SubscriptionPlan) {
-  const [organization] = await db
-    .update(organizations)
-    .set({ plan })
-    .where(eq(organizations.id, organizationId))
-    .returning();
-  return toPublicOrganization(organization);
+  await db.update(organizations).set({ plan }).where(eq(organizations.id, organizationId));
+  return toPublicOrganization(await getOrganizationRecord(organizationId));
 }

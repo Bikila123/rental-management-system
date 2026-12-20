@@ -1,13 +1,13 @@
-import { date, index, numeric, pgEnum, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { id, money, timestamps } from '../../db/columns.js';
+import { date, decimal, index, mysqlEnum, mysqlTable, text, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
+import { id, money, timestamps, uuid } from '../../db/columns.js';
 import { leases } from '../leases/lease.model.js';
 import { organizations } from '../organizations/organization.model.js';
 import { rooms } from '../rooms/room.model.js';
 import { tenants } from '../tenants/tenant.model.js';
 
-export const invoiceStatusEnum = pgEnum('invoice_status', ['ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID']);
+export const invoiceStatuses = ['ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID'] as const;
 
-export const invoices = pgTable(
+export const invoices = mysqlTable(
   'invoices',
   {
     id: id(),
@@ -19,44 +19,44 @@ export const invoices = pgTable(
       .references(() => tenants.id),
     leaseId: uuid().references(() => leases.id, { onDelete: 'set null' }),
     roomId: uuid().references(() => rooms.id, { onDelete: 'set null' }),
-    invoiceNumber: text().notNull(),
+    invoiceNumber: varchar({ length: 40 }).notNull(),
     issueDate: date({ mode: 'string' }).notNull(),
     dueDate: date({ mode: 'string' }).notNull(),
     periodStart: date({ mode: 'string' }),
     periodEnd: date({ mode: 'string' }),
     subtotal: money().notNull(),
-    taxRate: numeric({ precision: 5, scale: 2, mode: 'number' }).notNull().default(0),
+    taxRate: decimal({ precision: 5, scale: 2, mode: 'number' }).notNull().default(0),
     taxAmount: money().notNull().default(0),
     total: money().notNull(),
     amountPaid: money().notNull().default(0),
-    status: invoiceStatusEnum().notNull().default('ISSUED'),
+    status: mysqlEnum(invoiceStatuses).notNull().default('ISSUED'),
     notes: text(),
     ...timestamps,
   },
   (table) => [
-    uniqueIndex().on(table.organizationId, table.invoiceNumber),
+    uniqueIndex('invoices_organization_number_unique').on(table.organizationId, table.invoiceNumber),
     /** One generated invoice per lease billing period. */
-    uniqueIndex().on(table.leaseId, table.periodStart),
-    index().on(table.organizationId, table.status, table.dueDate),
-    index().on(table.tenantId),
+    uniqueIndex('invoices_lease_period_unique').on(table.leaseId, table.periodStart),
+    index('invoices_organization_status_due_idx').on(table.organizationId, table.status, table.dueDate),
+    index('invoices_tenant_idx').on(table.tenantId),
   ],
 );
 
-export const invoiceItems = pgTable(
+export const invoiceItems = mysqlTable(
   'invoice_items',
   {
     id: id(),
     invoiceId: uuid()
       .notNull()
       .references(() => invoices.id, { onDelete: 'cascade' }),
-    description: text().notNull(),
-    quantity: numeric({ precision: 10, scale: 2, mode: 'number' }).notNull().default(1),
+    description: varchar({ length: 300 }).notNull(),
+    quantity: decimal({ precision: 10, scale: 2, mode: 'number' }).notNull().default(1),
     unitPrice: money().notNull(),
     amount: money().notNull(),
   },
-  (table) => [index().on(table.invoiceId)],
+  (table) => [index('invoice_items_invoice_idx').on(table.invoiceId)],
 );
 
 export type Invoice = typeof invoices.$inferSelect;
 export type InvoiceItem = typeof invoiceItems.$inferSelect;
-export type InvoiceStatus = (typeof invoiceStatusEnum.enumValues)[number];
+export type InvoiceStatus = (typeof invoiceStatuses)[number];

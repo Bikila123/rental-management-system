@@ -1,26 +1,32 @@
-# Full stack: PostgreSQL + Express API + Next.js web app.
-#   docker compose up --build
+# Full stack: MySQL + Express API + Next.js web app.
+#   docker compose up --build -d
 #   docker compose exec backend node dist/db/seed.js   # optional demo data
 # Then open http://localhost:3000
 services:
   db:
-    image: postgres:16-alpine
+    image: mysql:8.4
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: rental_management
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: rental_management
+      MYSQL_USER: rental
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-rental}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "3306:3306"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d rental_management"]
+      # TCP ping: the temporary server used during first-time setup only listens on a socket.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 30
 
   backend:
     build: ./backend
     environment:
-      DATABASE_URL: postgres://postgres:postgres@db:5432/rental_management
+      # allowPublicKeyRetrieval: MySQL 8 password auth over the private compose network (no TLS).
+      DATABASE_URL: mysql://rental:${MYSQL_PASSWORD:-rental}@db:3306/rental_management?allowPublicKeyRetrieval=true
       JWT_SECRET: ${JWT_SECRET:-replace-this-with-a-long-random-secret}
       CORS_ORIGINS: http://localhost:3000
       # Served over plain HTTP here; set to true (or remove) behind HTTPS.

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, ilike, or } from 'drizzle-orm';
+import { and, asc, count, eq, like, or } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../core/errors.js';
 import { containsPattern, pageWindow, paginated } from '../../core/pagination.js';
@@ -13,7 +13,7 @@ export async function listUsers(organizationId: string, query: PaginationQuery) 
   const filters = [eq(users.organizationId, organizationId)];
   if (query.search) {
     const pattern = containsPattern(query.search);
-    filters.push(or(ilike(users.name, pattern), ilike(users.email, pattern))!);
+    filters.push(or(like(users.name, pattern), like(users.email, pattern))!);
   }
   const where = and(...filters);
   const [rows, [{ total }]] = await Promise.all([
@@ -46,7 +46,7 @@ export async function createUser(auth: AuthContext, input: CreateUserInput) {
   const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, input.email));
   if (existing) throw new ConflictError('A user with this email already exists');
 
-  const [user] = await db
+  const [{ id }] = await db
     .insert(users)
     .values({
       organizationId: auth.organizationId,
@@ -55,8 +55,8 @@ export async function createUser(auth: AuthContext, input: CreateUserInput) {
       role: input.role,
       passwordHash: await hashPassword(input.password),
     })
-    .returning();
-  return toPublicUser(user);
+    .$returningId();
+  return toPublicUser(await findUser(auth.organizationId, id));
 }
 
 export async function updateUser(auth: AuthContext, id: string, input: UpdateUserInput) {
@@ -72,10 +72,9 @@ export async function updateUser(auth: AuthContext, id: string, input: UpdateUse
   }
 
   const { password, ...changes } = input;
-  const [user] = await db
+  await db
     .update(users)
     .set({ ...changes, ...(password ? { passwordHash: await hashPassword(password) } : {}) })
-    .where(eq(users.id, target.id))
-    .returning();
-  return toPublicUser(user);
+    .where(eq(users.id, target.id));
+  return toPublicUser(await findUser(auth.organizationId, target.id));
 }

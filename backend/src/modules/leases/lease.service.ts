@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, like, lte, ne, or, sql } from 'drizzle-orm';
 import { db, type Executor } from '../../db/client.js';
 import { addDays, maxDate, minDate, today } from '../../core/dates.js';
 import { BadRequestError, ConflictError, NotFoundError } from '../../core/errors.js';
@@ -62,7 +62,7 @@ export async function listLeases(organizationId: string, query: ListLeasesQuery)
   }
   if (query.search) {
     const pattern = containsPattern(query.search);
-    filters.push(or(ilike(tenants.businessName, pattern), ilike(rooms.roomNumber, pattern))!);
+    filters.push(or(like(tenants.businessName, pattern), like(rooms.roomNumber, pattern))!);
   }
   const where = and(...filters);
   const { limit, offset } = pageWindow(query.page, query.pageSize);
@@ -90,10 +90,12 @@ export async function getLease(organizationId: string, id: string) {
   const [billing] = await db
     .select({
       invoiceCount: count(),
-      totalInvoiced: sql<number>`coalesce(sum(${invoices.total}) filter (where ${invoices.status} <> 'VOID'), 0)`.mapWith(Number),
+      totalInvoiced: sql<number>`coalesce(sum(case when ${invoices.status} <> 'VOID' then ${invoices.total} end), 0)`.mapWith(
+        Number,
+      ),
       totalPaid: sql<number>`coalesce(sum(${invoices.amountPaid}), 0)`.mapWith(Number),
-      outstanding: sql<number>`coalesce(sum(${invoices.total} - ${invoices.amountPaid})
-        filter (where ${invoices.status} in ('ISSUED', 'PARTIALLY_PAID')), 0)`.mapWith(Number),
+      outstanding: sql<number>`coalesce(sum(case when ${invoices.status} in ('ISSUED', 'PARTIALLY_PAID')
+        then ${invoices.total} - ${invoices.amountPaid} end), 0)`.mapWith(Number),
     })
     .from(invoices)
     .where(eq(invoices.leaseId, id));
@@ -159,7 +161,7 @@ export async function createLease(organizationId: string, input: CreateLeaseInpu
     const [lease] = await tx
       .insert(leases)
       .values({ ...input, organizationId, monthlyRent: input.monthlyRent ?? room.monthlyRent })
-      .returning({ id: leases.id });
+      .$returningId();
     await syncRoomStatuses(tx, { roomIds: [room.id] });
     return lease.id;
   });

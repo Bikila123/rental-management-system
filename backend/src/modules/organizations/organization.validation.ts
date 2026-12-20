@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { optionalEmail, optionalText } from '../../core/validation.js';
-import { subscriptionPlanEnum } from './organization.model.js';
+import { subscriptionPlans } from './organization.model.js';
 
 export const updateOrganizationSchema = z
   .object({
@@ -24,6 +24,6 @@ export const updateOrganizationSchema = z
   })
   .partial();
 
-export const changePlanSchema = z.object({ plan: z.enum(subscriptionPlanEnum.enumValues) });
+export const changePlanSchema = z.object({ plan: z.enum(subscriptionPlans) });
 
 export type UpdateOrganizationInput = z.infer<typeof updateOrganizationSchema>;

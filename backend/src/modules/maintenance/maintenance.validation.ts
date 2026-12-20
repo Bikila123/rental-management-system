@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { amount, optionalText, paginationQuery } from '../../core/validation.js';
 import {
-  maintenanceCategoryEnum,
-  maintenancePriorityEnum,
-  maintenanceStatusEnum,
+  maintenanceCategories,
+  maintenancePriorities,
+  maintenanceStatuses,
 } from './maintenance.model.js';
 
 export const createMaintenanceSchema = z.object({
@@ -12,24 +12,24 @@ export const createMaintenanceSchema = z.object({
   tenantId: z.uuid().nullish(),
   title: z.string().trim().min(3).max(160),
   description: optionalText(4000),
-  category: z.enum(maintenanceCategoryEnum.enumValues).default('OTHER'),
-  priority: z.enum(maintenancePriorityEnum.enumValues).default('MEDIUM'),
+  category: z.enum(maintenanceCategories).default('OTHER'),
+  priority: z.enum(maintenancePriorities).default('MEDIUM'),
 });
 
 export const updateMaintenanceSchema = z
   .object({
     title: z.string().trim().min(3).max(160),
     description: optionalText(4000),
-    category: z.enum(maintenanceCategoryEnum.enumValues),
-    priority: z.enum(maintenancePriorityEnum.enumValues),
-    status: z.enum(maintenanceStatusEnum.enumValues),
+    category: z.enum(maintenanceCategories),
+    priority: z.enum(maintenancePriorities),
+    status: z.enum(maintenanceStatuses),
     cost: amount.nullable(),
   })
   .partial();
 
 export const listMaintenanceQuery = paginationQuery.extend({
-  status: z.enum([...maintenanceStatusEnum.enumValues, 'ACTIVE']).optional(),
-  priority: z.enum(maintenancePriorityEnum.enumValues).optional(),
+  status: z.enum([...maintenanceStatuses, 'ACTIVE']).optional(),
+  priority: z.enum(maintenancePriorities).optional(),
   buildingId: z.uuid().optional(),
   roomId: z.uuid().optional(),
 });

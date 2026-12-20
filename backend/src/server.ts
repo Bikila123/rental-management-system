@@ -1,14 +1,16 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { startJobs } from './core/scheduler.js';
-import { closeDatabase, dbDriver, runMigrations } from './db/client.js';
+import { closeDatabase, databaseName, runMigrations } from './db/client.js';
 import { modules } from './modules/index.js';
 
 if (env.AUTO_MIGRATE) await runMigrations();
 
 const app = createApp();
 const server = app.listen(env.PORT, () => {
-  console.log(`Rental Management API listening on http://localhost:${env.PORT} (${env.NODE_ENV}, ${dbDriver})`);
+  console.log(
+    `Rental Management API listening on http://localhost:${env.PORT} (${env.NODE_ENV}, MySQL database "${databaseName(env.DATABASE_URL)}")`,
+  );
 });
 
 const stopJobs = env.JOBS_ENABLED ? startJobs(modules.flatMap((module) => module.jobs ?? [])) : () => {};

@@ -11,7 +11,9 @@ import { rooms } from '../rooms/room.model.js';
 import { tenants } from '../tenants/tenant.model.js';
 
 const sum = (value: ReturnType<typeof sql>) => sql<number>`coalesce(sum(${value}), 0)`.mapWith(Number);
-const countIf = (condition: ReturnType<typeof sql>) => sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
+const countIf = (condition: ReturnType<typeof sql>) => sql<number>`count(case when ${condition} then 1 end)`.mapWith(Number);
+/** Sum of `value` over the rows matching `condition`. */
+const sumIf = (value: ReturnType<typeof sql>, condition: ReturnType<typeof sql>) => sum(sql`case when ${condition} then ${value} end`);
 
 export async function getSummary(organizationId: string) {
   const date = today();
@@ -24,8 +26,8 @@ export async function getSummary(organizationId: string) {
     gte(leases.endDate, date),
   );
   const outstanding = sql`${invoices.status} in ('ISSUED', 'PARTIALLY_PAID')`;
-  const paidMonth = sql<string>`to_char(${payments.paidOn}, 'YYYY-MM')`;
-  const issuedMonth = sql<string>`to_char(${invoices.issueDate}, 'YYYY-MM')`;
+  const paidMonth = sql<string>`date_format(${payments.paidOn}, '%Y-%m')`;
+  const issuedMonth = sql<string>`date_format(${invoices.issueDate}, '%Y-%m')`;
 
   const [
     organization,
@@ -61,10 +63,11 @@ export async function getSummary(organizationId: string) {
       .where(currentLease),
     db
       .select({
-        outstandingAmount: sum(sql`(${invoices.total} - ${invoices.amountPaid}) * (${outstanding})::int`),
+        outstandingAmount: sumIf(sql`${invoices.total} - ${invoices.amountPaid}`, outstanding),
         outstandingCount: countIf(outstanding),
-        overdueAmount: sum(
-          sql`(${invoices.total} - ${invoices.amountPaid}) * (${outstanding} and ${invoices.dueDate} < ${date})::int`,
+        overdueAmount: sumIf(
+          sql`${invoices.total} - ${invoices.amountPaid}`,
+          sql`${outstanding} and ${invoices.dueDate} < ${date}`,
         ),
         overdueCount: countIf(sql`${outstanding} and ${invoices.dueDate} < ${date}`),
       })

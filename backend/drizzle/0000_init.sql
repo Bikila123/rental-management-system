@@ -1,206 +1,205 @@
-CREATE TYPE "public"."subscription_plan" AS ENUM('STARTER', 'PROFESSIONAL', 'ENTERPRISE');--> statement-breakpoint
-CREATE TYPE "public"."user_role" AS ENUM('OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT');--> statement-breakpoint
-CREATE TYPE "public"."room_status" AS ENUM('VACANT', 'OCCUPIED', 'RESERVED', 'MAINTENANCE');--> statement-breakpoint
-CREATE TYPE "public"."room_type" AS ENUM('SHOP', 'OFFICE', 'RESTAURANT', 'KIOSK', 'STUDIO', 'HALL', 'STORAGE', 'OTHER');--> statement-breakpoint
-CREATE TYPE "public"."business_category" AS ENUM('RETAIL_STORE', 'CAFE', 'RESTAURANT', 'BARBERSHOP', 'BEAUTY_SALON', 'GYM', 'DECOR', 'CLOTHING', 'ELECTRONICS', 'PHARMACY', 'CLINIC', 'SUPERMARKET', 'BANK', 'OFFICE', 'OTHER');--> statement-breakpoint
-CREATE TYPE "public"."lease_status" AS ENUM('ACTIVE', 'TERMINATED', 'EXPIRED');--> statement-breakpoint
-CREATE TYPE "public"."invoice_status" AS ENUM('ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID');--> statement-breakpoint
-CREATE TYPE "public"."payment_method" AS ENUM('CASH', 'BANK_TRANSFER', 'MOBILE_MONEY', 'CHEQUE', 'CARD', 'OTHER');--> statement-breakpoint
-CREATE TYPE "public"."maintenance_category" AS ENUM('ELECTRICAL', 'PLUMBING', 'HVAC', 'CLEANING', 'SECURITY', 'STRUCTURAL', 'ELEVATOR', 'OTHER');--> statement-breakpoint
-CREATE TYPE "public"."maintenance_priority" AS ENUM('LOW', 'MEDIUM', 'HIGH', 'URGENT');--> statement-breakpoint
-CREATE TYPE "public"."maintenance_status" AS ENUM('OPEN', 'IN_PROGRESS', 'RESOLVED', 'CANCELLED');--> statement-breakpoint
-CREATE TABLE "organizations" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"name" text NOT NULL,
-	"slug" text NOT NULL,
-	"plan" "subscription_plan" DEFAULT 'STARTER' NOT NULL,
-	"currency" varchar(3) DEFAULT 'USD' NOT NULL,
-	"tax_rate" numeric(5, 2) DEFAULT 0 NOT NULL,
-	"invoice_prefix" varchar(10) DEFAULT 'INV' NOT NULL,
-	"next_invoice_number" integer DEFAULT 1 NOT NULL,
-	"email" text,
-	"phone" text,
-	"address" text,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "organizations_slug_unique" UNIQUE("slug")
+CREATE TABLE `organizations` (
+	`id` char(36) NOT NULL,
+	`name` varchar(160) NOT NULL,
+	`slug` varchar(160) NOT NULL,
+	`plan` enum('STARTER','PROFESSIONAL','ENTERPRISE') NOT NULL DEFAULT 'STARTER',
+	`currency` varchar(3) NOT NULL DEFAULT 'USD',
+	`tax_rate` decimal(5,2) NOT NULL DEFAULT 0,
+	`invoice_prefix` varchar(10) NOT NULL DEFAULT 'INV',
+	`next_invoice_number` int NOT NULL DEFAULT 1,
+	`email` varchar(254),
+	`phone` varchar(40),
+	`address` text,
+	`created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	`updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	CONSTRAINT `organizations_id` PRIMARY KEY(`id`),
+	CONSTRAINT `organizations_slug_unique` UNIQUE(`slug`)
 );
 --> statement-breakpoint
-CREATE TABLE "users" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"organization_id" uuid NOT NULL,
-	"name" text NOT NULL,
-	"email" text NOT NULL,
-	"password_hash" text NOT NULL,
-	"role" "user_role" DEFAULT 'MANAGER' NOT NULL,
-	"is_active" boolean DEFAULT true NOT NULL,
-	"last_login_at" timestamp with time zone,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "users_email_unique" UNIQUE("email")
+CREATE TABLE `users` (
+	`id` char(36) NOT NULL,
+	`organization_id` char(36) NOT NULL,
+	`name` varchar(120) NOT NULL,
+	`email` varchar(254) NOT NULL,
+	`password_hash` varchar(100) NOT NULL,
+	`role` enum('OWNER','ADMIN','MANAGER','ACCOUNTANT') NOT NULL DEFAULT 'MANAGER',
+	`is_active` boolean NOT NULL DEFAULT true,
+	`last_login_at` datetime(3),
+	`created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	`updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	CONSTRAINT `users_id` PRIMARY KEY(`id`),
+	CONSTRAINT `users_email_unique` UNIQUE(`email`)
 );
 --> statement-breakpoint
-CREATE TABLE "buildings" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"organization_id" uuid NOT NULL,
-	"name" text NOT NULL,
-	"code" varchar(20),
-	"address" text,
-	"city" text,
-	"floors_count" integer DEFAULT 1 NOT NULL,
-	"basement_floors" integer DEFAULT 0 NOT NULL,
-	"description" text,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE `buildings` (
+	`id` char(36) NOT NULL,
+	`organization_id` char(36) NOT NULL,
+	`name` varchar(120) NOT NULL,
+	`code` varchar(20),
+	`address` varchar(300),
+	`city` varchar(120),
+	`floors_count` int NOT NULL DEFAULT 1,
+	`basement_floors` int NOT NULL DEFAULT 0,
+	`description` text,
+	`created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	`updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	CONSTRAINT `buildings_id` PRIMARY KEY(`id`),
+	CONSTRAINT `buildings_organization_name_unique` UNIQUE(`organization_id`,`name`)
 );
 --> statement-breakpoint
-CREATE TABLE "rooms" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"organization_id" uuid NOT NULL,
-	"building_id" uuid NOT NULL,
-	"room_number" text NOT NULL,
-	"floor" integer DEFAULT 0 NOT NULL,
-	"type" "room_type" DEFAULT 'SHOP' NOT NULL,
-	"area_sqm" numeric(10, 2),
-	"monthly_rent" numeric(14, 2) DEFAULT 0 NOT NULL,
-	"status" "room_status" DEFAULT 'VACANT' NOT NULL,
-	"description" text,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE `rooms` (
+	`id` char(36) NOT NULL,
+	`organization_id` char(36) NOT NULL,
+	`building_id` char(36) NOT NULL,
+	`room_number` varchar(20) NOT NULL,
+	`floor` int NOT NULL DEFAULT 0,
+	`type` enum('SHOP','OFFICE','RESTAURANT','KIOSK','STUDIO','HALL','STORAGE','OTHER') NOT NULL DEFAULT 'SHOP',
+	`area_sqm` decimal(10,2),
+	`monthly_rent` decimal(14,2) NOT NULL DEFAULT 0,
+	`status` enum('VACANT','OCCUPIED','RESERVED','MAINTENANCE') NOT NULL DEFAULT 'VACANT',
+	`description` text,
+	`created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	`updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	CONSTRAINT `rooms_id` PRIMARY KEY(`id`),
+	CONSTRAINT `rooms_building_number_unique` UNIQUE(`building_id`,`room_number`)
 );
 --> statement-breakpoint
-CREATE TABLE "tenants" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"organization_id" uuid NOT NULL,
-	"business_name" text NOT NULL,
-	"business_category" "business_category" DEFAULT 'OTHER' NOT NULL,
-	"contact_person" text,
-	"phone" text,
-	"email" text,
-	"tax_id" text,
-	"trade_license_number" text,
-	"notes" text,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE `tenants` (
+	`id` char(36) NOT NULL,
+	`organization_id` char(36) NOT NULL,
+	`business_name` varchar(160) NOT NULL,
+	`business_category` enum('RETAIL_STORE','CAFE','RESTAURANT','BARBERSHOP','BEAUTY_SALON','GYM','DECOR','CLOTHING','ELECTRONICS','PHARMACY','CLINIC','SUPERMARKET','BANK','OFFICE','OTHER') NOT NULL DEFAULT 'OTHER',
+	`contact_person` varchar(120),
+	`phone` varchar(40),
+	`email` varchar(254),
+	`tax_id` varchar(60),
+	`trade_license_number` varchar(60),
+	`notes` text,
+	`created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	`updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	CONSTRAINT `tenants_id` PRIMARY KEY(`id`)
 );
 --> statement-breakpoint
-CREATE TABLE "leases" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"organization_id" uuid NOT NULL,
-	"room_id" uuid NOT NULL,
-	"tenant_id" uuid NOT NULL,
-	"start_date" date NOT NULL,
-	"end_date" date NOT NULL,
-	"monthly_rent" numeric(14, 2) NOT NULL,
-	"service_charge" numeric(14, 2) DEFAULT 0 NOT NULL,
-	"security_deposit" numeric(14, 2) DEFAULT 0 NOT NULL,
-	"billing_cycle_months" integer DEFAULT 1 NOT NULL,
-	"payment_due_days" integer DEFAULT 5 NOT NULL,
-	"status" "lease_status" DEFAULT 'ACTIVE' NOT NULL,
-	"terminated_on" date,
-	"termination_reason" text,
-	"notes" text,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE `leases` (
+	`id` char(36) NOT NULL,
+	`organization_id` char(36) NOT NULL,
+	`room_id` char(36) NOT NULL,
+	`tenant_id` char(36) NOT NULL,
+	`start_date` date NOT NULL,
+	`end_date` date NOT NULL,
+	`monthly_rent` decimal(14,2) NOT NULL,
+	`service_charge` decimal(14,2) NOT NULL DEFAULT 0,
+	`security_deposit` decimal(14,2) NOT NULL DEFAULT 0,
+	`billing_cycle_months` int NOT NULL DEFAULT 1,
+	`payment_due_days` int NOT NULL DEFAULT 5,
+	`status` enum('ACTIVE','TERMINATED','EXPIRED') NOT NULL DEFAULT 'ACTIVE',
+	`terminated_on` date,
+	`termination_reason` text,
+	`notes` text,
+	`created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	`updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	CONSTRAINT `leases_id` PRIMARY KEY(`id`)
 );
 --> statement-breakpoint
-CREATE TABLE "invoice_items" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"invoice_id" uuid NOT NULL,
-	"description" text NOT NULL,
-	"quantity" numeric(10, 2) DEFAULT 1 NOT NULL,
-	"unit_price" numeric(14, 2) NOT NULL,
-	"amount" numeric(14, 2) NOT NULL
+CREATE TABLE `invoice_items` (
+	`id` char(36) NOT NULL,
+	`invoice_id` char(36) NOT NULL,
+	`description` varchar(300) NOT NULL,
+	`quantity` decimal(10,2) NOT NULL DEFAULT 1,
+	`unit_price` decimal(14,2) NOT NULL,
+	`amount` decimal(14,2) NOT NULL,
+	CONSTRAINT `invoice_items_id` PRIMARY KEY(`id`)
 );
 --> statement-breakpoint
-CREATE TABLE "invoices" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"organization_id" uuid NOT NULL,
-	"tenant_id" uuid NOT NULL,
-	"lease_id" uuid,
-	"room_id" uuid,
-	"invoice_number" text NOT NULL,
-	"issue_date" date NOT NULL,
-	"due_date" date NOT NULL,
-	"period_start" date,
-	"period_end" date,
-	"subtotal" numeric(14, 2) NOT NULL,
-	"tax_rate" numeric(5, 2) DEFAULT 0 NOT NULL,
-	"tax_amount" numeric(14, 2) DEFAULT 0 NOT NULL,
-	"total" numeric(14, 2) NOT NULL,
-	"amount_paid" numeric(14, 2) DEFAULT 0 NOT NULL,
-	"status" "invoice_status" DEFAULT 'ISSUED' NOT NULL,
-	"notes" text,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE `invoices` (
+	`id` char(36) NOT NULL,
+	`organization_id` char(36) NOT NULL,
+	`tenant_id` char(36) NOT NULL,
+	`lease_id` char(36),
+	`room_id` char(36),
+	`invoice_number` varchar(40) NOT NULL,
+	`issue_date` date NOT NULL,
+	`due_date` date NOT NULL,
+	`period_start` date,
+	`period_end` date,
+	`subtotal` decimal(14,2) NOT NULL,
+	`tax_rate` decimal(5,2) NOT NULL DEFAULT 0,
+	`tax_amount` decimal(14,2) NOT NULL DEFAULT 0,
+	`total` decimal(14,2) NOT NULL,
+	`amount_paid` decimal(14,2) NOT NULL DEFAULT 0,
+	`status` enum('ISSUED','PARTIALLY_PAID','PAID','VOID') NOT NULL DEFAULT 'ISSUED',
+	`notes` text,
+	`created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	`updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	CONSTRAINT `invoices_id` PRIMARY KEY(`id`),
+	CONSTRAINT `invoices_organization_number_unique` UNIQUE(`organization_id`,`invoice_number`),
+	CONSTRAINT `invoices_lease_period_unique` UNIQUE(`lease_id`,`period_start`)
 );
 --> statement-breakpoint
-CREATE TABLE "payments" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"organization_id" uuid NOT NULL,
-	"invoice_id" uuid NOT NULL,
-	"tenant_id" uuid NOT NULL,
-	"amount" numeric(14, 2) NOT NULL,
-	"paid_on" date NOT NULL,
-	"method" "payment_method" DEFAULT 'CASH' NOT NULL,
-	"reference" text,
-	"notes" text,
-	"received_by_id" uuid,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE `payments` (
+	`id` char(36) NOT NULL,
+	`organization_id` char(36) NOT NULL,
+	`invoice_id` char(36) NOT NULL,
+	`tenant_id` char(36) NOT NULL,
+	`amount` decimal(14,2) NOT NULL,
+	`paid_on` date NOT NULL,
+	`method` enum('CASH','BANK_TRANSFER','MOBILE_MONEY','CHEQUE','CARD','OTHER') NOT NULL DEFAULT 'CASH',
+	`reference` varchar(120),
+	`notes` text,
+	`received_by_id` char(36),
+	`created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	`updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	CONSTRAINT `payments_id` PRIMARY KEY(`id`)
 );
 --> statement-breakpoint
-CREATE TABLE "maintenance_requests" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"organization_id" uuid NOT NULL,
-	"building_id" uuid NOT NULL,
-	"room_id" uuid,
-	"tenant_id" uuid,
-	"title" text NOT NULL,
-	"description" text,
-	"category" "maintenance_category" DEFAULT 'OTHER' NOT NULL,
-	"priority" "maintenance_priority" DEFAULT 'MEDIUM' NOT NULL,
-	"status" "maintenance_status" DEFAULT 'OPEN' NOT NULL,
-	"cost" numeric(14, 2),
-	"resolved_at" timestamp with time zone,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE `maintenance_requests` (
+	`id` char(36) NOT NULL,
+	`organization_id` char(36) NOT NULL,
+	`building_id` char(36) NOT NULL,
+	`room_id` char(36),
+	`tenant_id` char(36),
+	`title` varchar(160) NOT NULL,
+	`description` text,
+	`category` enum('ELECTRICAL','PLUMBING','HVAC','CLEANING','SECURITY','STRUCTURAL','ELEVATOR','OTHER') NOT NULL DEFAULT 'OTHER',
+	`priority` enum('LOW','MEDIUM','HIGH','URGENT') NOT NULL DEFAULT 'MEDIUM',
+	`status` enum('OPEN','IN_PROGRESS','RESOLVED','CANCELLED') NOT NULL DEFAULT 'OPEN',
+	`cost` decimal(14,2),
+	`resolved_at` datetime(3),
+	`created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	`updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+	CONSTRAINT `maintenance_requests_id` PRIMARY KEY(`id`)
 );
 --> statement-breakpoint
-ALTER TABLE "users" ADD CONSTRAINT "users_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "buildings" ADD CONSTRAINT "buildings_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "rooms" ADD CONSTRAINT "rooms_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "rooms" ADD CONSTRAINT "rooms_building_id_buildings_id_fk" FOREIGN KEY ("building_id") REFERENCES "public"."buildings"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "tenants" ADD CONSTRAINT "tenants_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "leases" ADD CONSTRAINT "leases_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "leases" ADD CONSTRAINT "leases_room_id_rooms_id_fk" FOREIGN KEY ("room_id") REFERENCES "public"."rooms"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "leases" ADD CONSTRAINT "leases_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "invoice_items" ADD CONSTRAINT "invoice_items_invoice_id_invoices_id_fk" FOREIGN KEY ("invoice_id") REFERENCES "public"."invoices"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "invoices" ADD CONSTRAINT "invoices_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "invoices" ADD CONSTRAINT "invoices_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "invoices" ADD CONSTRAINT "invoices_lease_id_leases_id_fk" FOREIGN KEY ("lease_id") REFERENCES "public"."leases"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "invoices" ADD CONSTRAINT "invoices_room_id_rooms_id_fk" FOREIGN KEY ("room_id") REFERENCES "public"."rooms"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "payments" ADD CONSTRAINT "payments_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "payments" ADD CONSTRAINT "payments_invoice_id_invoices_id_fk" FOREIGN KEY ("invoice_id") REFERENCES "public"."invoices"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "payments" ADD CONSTRAINT "payments_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "payments" ADD CONSTRAINT "payments_received_by_id_users_id_fk" FOREIGN KEY ("received_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "maintenance_requests" ADD CONSTRAINT "maintenance_requests_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "maintenance_requests" ADD CONSTRAINT "maintenance_requests_building_id_buildings_id_fk" FOREIGN KEY ("building_id") REFERENCES "public"."buildings"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "maintenance_requests" ADD CONSTRAINT "maintenance_requests_room_id_rooms_id_fk" FOREIGN KEY ("room_id") REFERENCES "public"."rooms"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "maintenance_requests" ADD CONSTRAINT "maintenance_requests_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "users_organization_id_index" ON "users" USING btree ("organization_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "buildings_organization_id_name_index" ON "buildings" USING btree ("organization_id","name");--> statement-breakpoint
-CREATE UNIQUE INDEX "rooms_building_id_room_number_index" ON "rooms" USING btree ("building_id","room_number");--> statement-breakpoint
-CREATE INDEX "rooms_organization_id_status_index" ON "rooms" USING btree ("organization_id","status");--> statement-breakpoint
-CREATE INDEX "tenants_organization_id_business_category_index" ON "tenants" USING btree ("organization_id","business_category");--> statement-breakpoint
-CREATE INDEX "leases_organization_id_status_index" ON "leases" USING btree ("organization_id","status");--> statement-breakpoint
-CREATE INDEX "leases_room_id_status_index" ON "leases" USING btree ("room_id","status");--> statement-breakpoint
-CREATE INDEX "leases_tenant_id_index" ON "leases" USING btree ("tenant_id");--> statement-breakpoint
-CREATE INDEX "invoice_items_invoice_id_index" ON "invoice_items" USING btree ("invoice_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "invoices_organization_id_invoice_number_index" ON "invoices" USING btree ("organization_id","invoice_number");--> statement-breakpoint
-CREATE UNIQUE INDEX "invoices_lease_id_period_start_index" ON "invoices" USING btree ("lease_id","period_start");--> statement-breakpoint
-CREATE INDEX "invoices_organization_id_status_due_date_index" ON "invoices" USING btree ("organization_id","status","due_date");--> statement-breakpoint
-CREATE INDEX "invoices_tenant_id_index" ON "invoices" USING btree ("tenant_id");--> statement-breakpoint
-CREATE INDEX "payments_organization_id_paid_on_index" ON "payments" USING btree ("organization_id","paid_on");--> statement-breakpoint
-CREATE INDEX "payments_invoice_id_index" ON "payments" USING btree ("invoice_id");--> statement-breakpoint
-CREATE INDEX "maintenance_requests_organization_id_status_index" ON "maintenance_requests" USING btree ("organization_id","status");
+ALTER TABLE `users` ADD CONSTRAINT `users_organization_id_organizations_id_fk` FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `buildings` ADD CONSTRAINT `buildings_organization_id_organizations_id_fk` FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `rooms` ADD CONSTRAINT `rooms_organization_id_organizations_id_fk` FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `rooms` ADD CONSTRAINT `rooms_building_id_buildings_id_fk` FOREIGN KEY (`building_id`) REFERENCES `buildings`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `tenants` ADD CONSTRAINT `tenants_organization_id_organizations_id_fk` FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `leases` ADD CONSTRAINT `leases_organization_id_organizations_id_fk` FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `leases` ADD CONSTRAINT `leases_room_id_rooms_id_fk` FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `leases` ADD CONSTRAINT `leases_tenant_id_tenants_id_fk` FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `invoice_items` ADD CONSTRAINT `invoice_items_invoice_id_invoices_id_fk` FOREIGN KEY (`invoice_id`) REFERENCES `invoices`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `invoices` ADD CONSTRAINT `invoices_organization_id_organizations_id_fk` FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `invoices` ADD CONSTRAINT `invoices_tenant_id_tenants_id_fk` FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `invoices` ADD CONSTRAINT `invoices_lease_id_leases_id_fk` FOREIGN KEY (`lease_id`) REFERENCES `leases`(`id`) ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `invoices` ADD CONSTRAINT `invoices_room_id_rooms_id_fk` FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `payments` ADD CONSTRAINT `payments_organization_id_organizations_id_fk` FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `payments` ADD CONSTRAINT `payments_invoice_id_invoices_id_fk` FOREIGN KEY (`invoice_id`) REFERENCES `invoices`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `payments` ADD CONSTRAINT `payments_tenant_id_tenants_id_fk` FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `payments` ADD CONSTRAINT `payments_received_by_id_users_id_fk` FOREIGN KEY (`received_by_id`) REFERENCES `users`(`id`) ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `maintenance_requests` ADD CONSTRAINT `maintenance_requests_organization_id_organizations_id_fk` FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `maintenance_requests` ADD CONSTRAINT `maintenance_requests_building_id_buildings_id_fk` FOREIGN KEY (`building_id`) REFERENCES `buildings`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `maintenance_requests` ADD CONSTRAINT `maintenance_requests_room_id_rooms_id_fk` FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `maintenance_requests` ADD CONSTRAINT `maintenance_requests_tenant_id_tenants_id_fk` FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX `users_organization_idx` ON `users` (`organization_id`);--> statement-breakpoint
+CREATE INDEX `rooms_organization_status_idx` ON `rooms` (`organization_id`,`status`);--> statement-breakpoint
+CREATE INDEX `tenants_organization_category_idx` ON `tenants` (`organization_id`,`business_category`);--> statement-breakpoint
+CREATE INDEX `leases_organization_status_idx` ON `leases` (`organization_id`,`status`);--> statement-breakpoint
+CREATE INDEX `leases_room_status_idx` ON `leases` (`room_id`,`status`);--> statement-breakpoint
+CREATE INDEX `leases_tenant_idx` ON `leases` (`tenant_id`);--> statement-breakpoint
+CREATE INDEX `invoice_items_invoice_idx` ON `invoice_items` (`invoice_id`);--> statement-breakpoint
+CREATE INDEX `invoices_organization_status_due_idx` ON `invoices` (`organization_id`,`status`,`due_date`);--> statement-breakpoint
+CREATE INDEX `invoices_tenant_idx` ON `invoices` (`tenant_id`);--> statement-breakpoint
+CREATE INDEX `payments_organization_paid_on_idx` ON `payments` (`organization_id`,`paid_on`);--> statement-breakpoint
+CREATE INDEX `payments_invoice_idx` ON `payments` (`invoice_id`);--> statement-breakpoint
+CREATE INDEX `maintenance_organization_status_idx` ON `maintenance_requests` (`organization_id`,`status`);

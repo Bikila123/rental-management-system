@@ -1,32 +1,34 @@
-import { sql } from 'drizzle-orm';
+import mysql from 'mysql2/promise';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
-import { db, dbDriver, runMigrations } from '../src/db/client.js';
+import { databaseName, runMigrations } from '../src/db/client.js';
 
 export const app = createApp();
 export const api = (path: string) => `/api/v1${path}`;
 
 /**
- * A real PostgreSQL test database keeps data between runs, so each test file starts
- * from an empty schema. Refuses to wipe a database whose name does not mention "test".
+ * Each test file starts from an empty database, so runs never see each other's data.
+ * Refuses to drop a database whose name does not mention "test".
  */
-async function resetPostgresSchema() {
-  const databaseName = new URL(env.DATABASE_URL).pathname.slice(1);
-  if (!/test/i.test(databaseName)) {
-    throw new Error(`Refusing to reset "${databaseName}": TEST_DATABASE_URL must point to a database named *test*`);
+async function recreateTestDatabase() {
+  const name = databaseName(env.DATABASE_URL);
+  if (!/test/i.test(name)) {
+    throw new Error(`Refusing to reset "${name}": TEST_DATABASE_URL must point to a database named *test*`);
   }
-  await db.execute(sql`DROP SCHEMA IF EXISTS drizzle CASCADE`);
-  await db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`);
-  await db.execute(sql`CREATE SCHEMA public`);
+  const url = new URL(env.DATABASE_URL);
+  url.pathname = '/';
+  const connection = await mysql.createConnection({ uri: url.toString() });
+  try {
+    await connection.query(`DROP DATABASE IF EXISTS ${connection.escapeId(name)}`);
+  } finally {
+    await connection.end();
+  }
 }
 
 let migrated: Promise<void> | undefined;
 export function setupDatabase() {
-  migrated ??= (async () => {
-    if (dbDriver === 'postgres') await resetPostgresSchema();
-    await runMigrations();
-  })();
+  migrated ??= recreateTestDatabase().then(runMigrations);
   return migrated;
 }
 

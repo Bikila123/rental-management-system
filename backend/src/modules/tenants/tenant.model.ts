@@ -1,8 +1,8 @@
-import { index, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
-import { id, timestamps } from '../../db/columns.js';
+import { index, mysqlEnum, mysqlTable, text, varchar } from 'drizzle-orm/mysql-core';
+import { id, timestamps, uuid } from '../../db/columns.js';
 import { organizations } from '../organizations/organization.model.js';
 
-export const businessCategoryEnum = pgEnum('business_category', [
+export const businessCategories = [
   'RETAIL_STORE',
   'CAFE',
   'RESTAURANT',
@@ -18,28 +18,28 @@ export const businessCategoryEnum = pgEnum('business_category', [
   'BANK',
   'OFFICE',
   'OTHER',
-]);
+] as const;
 
 /** A business that rents one or more rooms (store, cafe, barbershop, gym, ...). */
-export const tenants = pgTable(
+export const tenants = mysqlTable(
   'tenants',
   {
     id: id(),
     organizationId: uuid()
       .notNull()
       .references(() => organizations.id, { onDelete: 'cascade' }),
-    businessName: text().notNull(),
-    businessCategory: businessCategoryEnum().notNull().default('OTHER'),
-    contactPerson: text(),
-    phone: text(),
-    email: text(),
-    taxId: text(),
-    tradeLicenseNumber: text(),
+    businessName: varchar({ length: 160 }).notNull(),
+    businessCategory: mysqlEnum(businessCategories).notNull().default('OTHER'),
+    contactPerson: varchar({ length: 120 }),
+    phone: varchar({ length: 40 }),
+    email: varchar({ length: 254 }),
+    taxId: varchar({ length: 60 }),
+    tradeLicenseNumber: varchar({ length: 60 }),
     notes: text(),
     ...timestamps,
   },
-  (table) => [index().on(table.organizationId, table.businessCategory)],
+  (table) => [index('tenants_organization_category_idx').on(table.organizationId, table.businessCategory)],
 );
 
 export type Tenant = typeof tenants.$inferSelect;
-export type BusinessCategory = (typeof businessCategoryEnum.enumValues)[number];
+export type BusinessCategory = (typeof businessCategories)[number];

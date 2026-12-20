@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { optionalEmail, optionalText, paginationQuery } from '../../core/validation.js';
-import { businessCategoryEnum } from './tenant.model.js';
+import { businessCategories } from './tenant.model.js';
 
 const tenantFields = z.object({
   businessName: z.string().trim().min(2).max(160),
-  businessCategory: z.enum(businessCategoryEnum.enumValues),
+  businessCategory: z.enum(businessCategories),
   contactPerson: optionalText(120),
   phone: optionalText(40),
   email: optionalEmail,
@@ -19,7 +19,7 @@ export const createTenantSchema = tenantFields.extend({
 export const updateTenantSchema = tenantFields.partial();
 
 export const listTenantsQuery = paginationQuery.extend({
-  category: z.enum(businessCategoryEnum.enumValues).optional(),
+  category: z.enum(businessCategories).optional(),
   /** `active` = has an active lease, `inactive` = none. */
   status: z.enum(['active', 'inactive']).optional(),
 });

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, ilike, lte, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, like, lte, or, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { roundMoney, today } from '../../core/dates.js';
 import { BadRequestError, ConflictError, NotFoundError } from '../../core/errors.js';
@@ -44,9 +44,9 @@ export async function listPayments(organizationId: string, query: ListPaymentsQu
     const pattern = containsPattern(query.search);
     filters.push(
       or(
-        ilike(payments.reference, pattern),
-        ilike(invoices.invoiceNumber, pattern),
-        ilike(tenants.businessName, pattern),
+        like(payments.reference, pattern),
+        like(invoices.invoiceNumber, pattern),
+        like(tenants.businessName, pattern),
       )!,
     );
   }
@@ -96,7 +96,7 @@ export async function recordPayment(auth: AuthContext, input: RecordPaymentInput
         tenantId: invoice.tenantId,
         receivedById: auth.userId,
       })
-      .returning({ id: payments.id });
+      .$returningId();
     await recalculateInvoice(tx, invoice.id);
     return payment.id;
   });

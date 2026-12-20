@@ -16,11 +16,14 @@ const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(4000),
     /**
-     * postgres://user:pass@host:5432/db  -> PostgreSQL server
-     * pglite://./.data/pglite            -> embedded PGlite persisted on disk (zero-setup dev)
-     * pglite://memory                    -> embedded in-memory PGlite (tests)
+     * MySQL 8 connection URL: mysql://user:password@host:3306/database. Query parameters are
+     * passed to the mysql2 driver, e.g. ?ssl={"rejectUnauthorized":true} for TLS, or
+     * ?allowPublicKeyRetrieval=true for MySQL 8 password auth without TLS on a trusted network.
      */
-    DATABASE_URL: z.string().min(1).default('pglite://./.data/pglite'),
+    DATABASE_URL: z
+      .string()
+      .regex(/^mysql:\/\//, 'DATABASE_URL must be a mysql:// URL')
+      .default('mysql://rental:rental@localhost:3306/rental_management?allowPublicKeyRetrieval=true'),
     JWT_SECRET: z.string().min(16).default(DEV_JWT_SECRET),
     JWT_TTL_HOURS: z.coerce.number().int().positive().default(168),
     CORS_ORIGINS: z.string().default('http://localhost:3000'),
