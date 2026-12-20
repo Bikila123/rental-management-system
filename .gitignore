@@ -1,0 +1,21 @@
+# Dependencies & build output
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Local data (embedded PGlite database)
+.data/
+
+# Environment files (copy the .env.example files instead)
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+*.log
+.vscode/
+.idea/

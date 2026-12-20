@@ -1,0 +1,46 @@
+# Full stack: PostgreSQL + Express API + Next.js web app.
+#   docker compose up --build
+#   docker compose exec backend node dist/db/seed.js   # optional demo data
+# Then open http://localhost:3000
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: rental_management
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rental_management"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/rental_management
+      JWT_SECRET: ${JWT_SECRET:-replace-this-with-a-long-random-secret}
+      CORS_ORIGINS: http://localhost:3000
+      # Served over plain HTTP here; set to true (or remove) behind HTTPS.
+      COOKIE_SECURE: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:4000
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+volumes:
+  db-data:
